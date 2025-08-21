@@ -11,6 +11,9 @@
             padding: 20px;
             background-color: #f4f7f9;
             color: #333;
+            min-height: 100vh; /* ここを追加: 最小の高さをビューポートの高さに設定 */
+            display: flex; /* flexboxを使ってコンテンツを中央に配置しやすくする */
+            flex-direction: column; /* 垂直方向に要素を並べる */
         }
         .container {
             max-width: 1200px;
@@ -19,10 +22,14 @@
             padding: 20px;
             border-radius: 8px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            flex-grow: 1; /* コンテナが利用可能なスペースを埋めるようにする */
+            display: flex;
+            flex-direction: column;
         }
         h1 {
             text-align: center;
             color: #2c3e50;
+            margin-bottom: 20px;
         }
         .controls {
             display: flex;
@@ -48,6 +55,7 @@
             border-radius: 4px;
             background-color: #f9f9f9;
             resize: vertical;
+            margin-bottom: 20px; /* テキストエリアの下に余白を追加 */
         }
         #mermaid-output {
             background: #fff;
@@ -61,6 +69,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            flex-grow: 1; /* プレビューエリアが利用可能なスペースを埋めるようにする */
         }
         #mermaid-output svg {
             max-width: 100%;
@@ -104,16 +113,9 @@
         }
 
         /* ここからMermaidの矢印のスタイル調整 */
-        /* 関連線のパス（線自体）のスタイル */
         .edgePaths .path {
-            stroke-width: 4px; /* 線の太さを調整 */
-            /* stroke: #555; */ /* 線の色を調整したい場合 */
+            stroke-width: 4px;
         }
-        /* 関連線の矢印の先端のスタイル */
-        .edgePaths .marker {
-            /* fill: #555; */ /* 矢印の先端の色を調整したい場合 */
-        }
-        /* 関連線のラベルの背景を透明にする（もしラベルがある場合） */
         .edgeLabel rect {
             fill: transparent !important;
             stroke: transparent !important;
@@ -157,9 +159,6 @@ classDiagram
                 <option value="neutral">Neutral</option>
                 <option value="base">Base</option>
                 <option value="base-dark">Base Dark</option>
-                <!-- Mermaid v9.1.4 の時点では、"Cobalt"と"Dracula"テーマは公式にサポートされていないか、
-                     または特定の描画エンジンでの互換性の問題により正しく反映されなかったため、オプションから削除しています。
-                     今後のMermaidライブラリのバージョンアップで改善される可能性があります。 -->
             </select>
         </div>
         <div class="control-group">
@@ -216,13 +215,7 @@ classDiagram
         window.currentMermaidConfig = { 
             startOnLoad: false, 
             theme: DEFAULT_THEME, 
-            // securityLevelを'loose'に設定することで、Mermaidの描画結果にHTMLやJavaScriptを埋め込むことが可能になります。
-            // これにより、図の表現の柔軟性が増しますが、悪意のあるMermaidコードが入力された場合に、
-            // ユーザーのブラウザ上でスクリプトが実行される潜在的なリスクがわずかに発生します。
-            // ただし、このツールはローカルで利用することを想定しており、外部からの不正な入力を直接受け付ける
-            // サーバーアプリケーションではないため、現実的なリスクは非常に低いと考えられます。
-            // ご自身の責任においてご利用ください。
-            securityLevel: 'loose', 
+            securityLevel: 'loose',
             flowchart: {
                 nodeSpacing: DEFAULT_NODE_SPACING, 
                 rankSpacing: DEFAULT_RANK_SPACING
@@ -247,8 +240,6 @@ classDiagram
 
         /**
          * セッションストレージから値を読み込み、UIと設定に適用する
-         * セッションストレージは、ブラウザのタブが閉じられるまでデータを保持するためのクライアントサイドストレージです。
-         * これにより、ユーザーがページをリロードしても、直前の入力内容や設定が失われずに維持されます。
          */
         function loadStateFromSessionStorage() {
             const savedCode = sessionStorage.getItem('mermaidCode');
@@ -284,8 +275,6 @@ classDiagram
 
         /**
          * カスタムアラートを表示する関数
-         * `alert()`はブラウザのUIをブロックし、サンドボックス環境やiframe内で正しく動作しない場合があるため、
-         * 代わりに独自のモーダルダイアログを実装して表示しています。
          * @param {string} message - 表示するメッセージ
          * @param {function} onOk - OKボタンが押されたときに実行するコールバック関数
          */
@@ -317,21 +306,18 @@ classDiagram
         function renderMermaid() {
             const code = inputElement.value.trim(); 
             if (!code) {
-                outputElement.innerHTML = '<p style="color: #7f8c8d;">Mermaidコードを入力してください。</p>'; // 空の場合のメッセージ
+                outputElement.innerHTML = '<p style="color: #7f8c8d;">Mermaidコードを入力してください。</p>';
                 return;
             }
 
             loadingMessage.style.display = 'block'; 
-            outputElement.innerHTML = ''; // 既存のSVG要素を完全にクリア
+            outputElement.innerHTML = ''; 
 
             try {
-                // Mermaidを最新のコンフィグで初期化します。
                 window.mermaid.initialize(window.currentMermaidConfig); 
                 
-                // レンダリングごとにユニークなIDを生成して渡す
                 const renderId = 'mermaid-render-' + Date.now(); 
                 
-                // mermaid.renderはコールバックを使用 (v9.1.4)
                 window.mermaid.render(renderId, code, (svgCode) => {
                     outputElement.innerHTML = svgCode; 
                     loadingMessage.style.display = 'none'; 
@@ -357,14 +343,11 @@ classDiagram
             loadingMessage.style.display = 'block'; 
 
             try {
-                // PDF生成時も最新のテーマ設定を使用するために、ここで初期化します
                 window.currentMermaidConfig.theme = document.getElementById('theme-select').value; 
                 window.mermaid.initialize(window.currentMermaidConfig); 
 
-                // レンダリングごとにユニークなIDを生成して渡す
                 const renderId = 'mermaid-pdf-render-' + Date.now();
                 
-                // MermaidのレンダリングをPromiseでラップしてawait可能にする
                 const svg = await new Promise((resolve, reject) => {
                     window.mermaid.render(renderId, code, (svgCode) => {
                         resolve(svgCode);
@@ -432,44 +415,40 @@ classDiagram
         }
 
         window.onload = () => {
-            loadStateFromSessionStorage(); // ページロード時にセッションストレージから状態を読み込む
+            loadStateFromSessionStorage(); 
 
-            // イベントリスナーの設定
             inputElement.addEventListener('input', () => {
                 saveStateToSessionStorage();
                 clearTimeout(renderTimer); 
-                renderTimer = setTimeout(renderMermaid, 500); // Mermaidコード入力はリアルタイムプレビュー
+                renderTimer = setTimeout(renderMermaid, 500); 
             });
 
             themeSelect.addEventListener('change', () => {
                 saveStateToSessionStorage();
-                // テーマ変更時はセッションストレージに保存後、ページをリロードして反映させる
                 location.reload(); 
             });
 
             nodeSpacingSlider.addEventListener('input', () => {
                 saveStateToSessionStorage();
                 nodeSpacingValue.innerText = nodeSpacingSlider.value;
-                // 間隔変更はリアルタイムでプレビューを更新する
                 window.currentMermaidConfig.flowchart.nodeSpacing = parseInt(nodeSpacingSlider.value);
                 window.currentMermaidConfig.class.nodeSpacing = parseInt(nodeSpacingSlider.value);
-                window.mermaid.initialize(window.currentMermaidConfig); // グローバル設定を更新
+                window.mermaid.initialize(window.currentMermaidConfig); 
                 clearTimeout(renderTimer);
-                renderTimer = setTimeout(renderMermaid, 200); // スライダー操作は少し遅延させてレンダリング
+                renderTimer = setTimeout(renderMermaid, 50); 
             });
 
             rankSpacingSlider.addEventListener('input', () => {
                 saveStateToSessionStorage();
                 rankSpacingValue.innerText = rankSpacingSlider.value;
-                // 間隔変更はリアルタイムでプレビューを更新する
                 window.currentMermaidConfig.flowchart.rankSpacing = parseInt(rankSpacingSlider.value);
                 window.currentMermaidConfig.class.rankSpacing = parseInt(rankSpacingSlider.value);
-                window.mermaid.initialize(window.currentMermaidConfig); // グローバル設定を更新
+                window.mermaid.initialize(window.currentMermaidConfig); 
                 clearTimeout(renderTimer);
-                renderTimer = setTimeout(renderMermaid, 200); // スライダー操作は少し遅延させてレンダリング
+                renderTimer = setTimeout(renderMermaid, 50); 
             });
             
-            renderMermaid(); // 初期ロード時にMermaid図をレンダリングする
+            renderMermaid(); 
         };
     </script>
 </body>
