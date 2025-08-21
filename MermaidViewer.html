@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mermaid図 PDF化ツール</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f9;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        textarea {
+            width: 100%;
+            height: 300px;
+            padding: 10px;
+            font-family: 'Courier New', Courier, monospace;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            resize: vertical;
+        }
+        #mermaid-output {
+            background: #fff;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: auto;
+            margin-top: 20px;
+            text-align: center;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #mermaid-output svg {
+            max-width: 100%;
+            height: auto;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            color: #fff;
+            background-color: #3498db;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        button:hover {
+            background-color: #2980b9;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        .loading {
+            text-align: center;
+            margin-top: 20px;
+            display: none;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+        /* モバイル対応 */
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            button {
+                width: 100%;
+            }
+            .control-group {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+
+        /* ここからMermaidの矢印のスタイル調整 */
+        /* 関連線のパス（線自体）のスタイル */
+        .edgePaths .path {
+            stroke-width: 4px; /* 線の太さを調整 */
+            /* stroke: #555; */ /* 線の色を調整したい場合 */
+        }
+        /* 関連線の矢印の先端のスタイル */
+        .edgePaths .marker {
+            /* fill: #555; */ /* 矢印の先端の色を調整したい場合 */
+        }
+        /* 関連線のラベルの背景を透明にする（もしラベルがある場合） */
+        .edgeLabel rect {
+            fill: transparent !important;
+            stroke: transparent !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Mermaid図 PDF化ツール</h1>
+
+        <div class="controls">
+            <label for="mermaid-input">Mermaidコードを入力してください:</label>
+            <button onclick="downloadPdf()">PDFとしてダウンロード</button>
+        </div>
+        
+        <textarea id="mermaid-input">
+classDiagram
+    class Animal {
+        +String name
+        +int age
+        +void eat()
+    }
+    class Dog {
+        +String breed
+        +void bark()
+    }
+    class Cat {
+        +String color
+        +void meow()
+    }
+    Animal <|-- Dog
+    Animal <|-- Cat
+        </textarea>
+
+        <div class="control-group">
+            <label for="theme-select">テーマを選択(再レンダリングします):</label>
+            <select id="theme-select"> 
+                <option value="default">Default</option>
+                <option value="forest">Forest</option>
+                <option value="dark">Dark</option>
+                <option value="neutral">Neutral</option>
+                <option value="base">Base</option>
+                <option value="base-dark">Base Dark</option>
+                <!-- Mermaid v9.1.4 の時点では、"Cobalt"と"Dracula"テーマは公式にサポートされていないか、
+                     または特定の描画エンジンでの互換性の問題により正しく反映されなかったため、オプションから削除しています。
+                     今後のMermaidライブラリのバージョンアップで改善される可能性があります。 -->
+            </select>
+        </div>
+        <div class="control-group">
+            <label for="nodeSpacing-slider">水平方向の間隔 (nodeSpacing):</label>
+            <input type="range" id="nodeSpacing-slider" min="50" max="2000" value="50"> 
+            <span id="nodeSpacing-value">50</span>px
+        </div>
+
+        <div class="control-group">
+            <label for="rankSpacing-slider">垂直方向の間隔 (rankSpacing):</label>
+            <input type="range" id="rankSpacing-slider" min="50" max="2000" value="50"> 
+            <span id="rankSpacing-value">50</span>px
+        </div>
+        
+        <div class="loading" id="loading-message">
+            <span>レンダリング中...</span>
+        </div>
+        
+        <h2>プレビュー:</h2>
+        <div id="mermaid-output">
+            <!-- 初期表示用のMermaid図はJavaScriptで上書きされます -->
+        </div>
+    </div>
+
+    <!-- 必要なライブラリの読み込み -->
+    <!-- jsPDFライブラリ (PDF生成用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Mermaidライブラリ (図のレンダリング用 - UMD版) -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@9.1.4/dist/mermaid.min.js"></script>
+    
+    <script>
+        // 定数と変数
+        const DEFAULT_MERMAID_CODE = `classDiagram
+    class Animal {
+        +String name
+        +int age
+        +void eat()
+    }
+    class Dog {
+        +String breed
+        +void bark()
+    }
+    class Cat {
+        +String color
+        +void meow()
+    }
+    Animal <|-- Dog
+    Animal <|-- Cat`;
+        const DEFAULT_THEME = 'default';
+        const DEFAULT_NODE_SPACING = 50; 
+        const DEFAULT_RANK_SPACING = 50; 
+
+        // mermaidの初期化設定を保持するオブジェクト
+        window.currentMermaidConfig = { 
+            startOnLoad: false, 
+            theme: DEFAULT_THEME, 
+            // securityLevelを'loose'に設定することで、Mermaidの描画結果にHTMLやJavaScriptを埋め込むことが可能になります。
+            // これにより、図の表現の柔軟性が増しますが、悪意のあるMermaidコードが入力された場合に、
+            // ユーザーのブラウザ上でスクリプトが実行される潜在的なリスクがわずかに発生します。
+            // ただし、このツールはローカルで利用することを想定しており、外部からの不正な入力を直接受け付ける
+            // サーバーアプリケーションではないため、現実的なリスクは非常に低いと考えられます。
+            // ご自身の責任においてご利用ください。
+            securityLevel: 'loose', 
+            flowchart: {
+                nodeSpacing: DEFAULT_NODE_SPACING, 
+                rankSpacing: DEFAULT_RANK_SPACING
+            },
+            class: { 
+                nodeSpacing: DEFAULT_NODE_SPACING,
+                rankSpacing: DEFAULT_RANK_SPACING
+            }
+        };
+
+        // DOM要素の取得
+        const inputElement = document.getElementById('mermaid-input');
+        const outputElement = document.getElementById('mermaid-output');
+        const loadingMessage = document.getElementById('loading-message');
+        const themeSelect = document.getElementById('theme-select');
+        const nodeSpacingSlider = document.getElementById('nodeSpacing-slider');
+        const rankSpacingSlider = document.getElementById('rankSpacing-slider');
+        const nodeSpacingValue = document.getElementById('nodeSpacing-value');
+        const rankSpacingValue = document.getElementById('rankSpacing-value');
+        
+        let renderTimer; 
+
+        /**
+         * セッションストレージから値を読み込み、UIと設定に適用する
+         * セッションストレージは、ブラウザのタブが閉じられるまでデータを保持するためのクライアントサイドストレージです。
+         * これにより、ユーザーがページをリロードしても、直前の入力内容や設定が失われずに維持されます。
+         */
+        function loadStateFromSessionStorage() {
+            const savedCode = sessionStorage.getItem('mermaidCode');
+            const savedTheme = sessionStorage.getItem('mermaidTheme');
+            const savedNodeSpacing = sessionStorage.getItem('mermaidNodeSpacing');
+            const savedRankSpacing = sessionStorage.getItem('mermaidRankSpacing');
+
+            inputElement.value = savedCode || DEFAULT_MERMAID_CODE;
+            themeSelect.value = savedTheme || DEFAULT_THEME;
+            nodeSpacingSlider.value = savedNodeSpacing || DEFAULT_NODE_SPACING;
+            rankSpacingSlider.value = savedRankSpacing || DEFAULT_RANK_SPACING;
+
+            nodeSpacingValue.innerText = nodeSpacingSlider.value;
+            rankSpacingValue.innerText = rankSpacingSlider.value;
+
+            // Mermaid設定オブジェクトを更新
+            window.currentMermaidConfig.theme = themeSelect.value;
+            window.currentMermaidConfig.flowchart.nodeSpacing = parseInt(nodeSpacingSlider.value);
+            window.currentMermaidConfig.class.nodeSpacing = parseInt(nodeSpacingSlider.value);
+            window.currentMermaidConfig.flowchart.rankSpacing = parseInt(rankSpacingSlider.value);
+            window.currentMermaidConfig.class.rankSpacing = parseInt(rankSpacingSlider.value);
+        }
+
+        /**
+         * 現在のUIの値をセッションストレージに保存する
+         */
+        function saveStateToSessionStorage() {
+            sessionStorage.setItem('mermaidCode', inputElement.value);
+            sessionStorage.setItem('mermaidTheme', themeSelect.value);
+            sessionStorage.setItem('mermaidNodeSpacing', nodeSpacingSlider.value);
+            sessionStorage.setItem('mermaidRankSpacing', rankSpacingSlider.value);
+        }
+
+        /**
+         * カスタムアラートを表示する関数
+         * `alert()`はブラウザのUIをブロックし、サンドボックス環境やiframe内で正しく動作しない場合があるため、
+         * 代わりに独自のモーダルダイアログを実装して表示しています。
+         * @param {string} message - 表示するメッセージ
+         * @param {function} onOk - OKボタンが押されたときに実行するコールバック関数
+         */
+        function showCustomAlert(message, onOk) {
+            const customAlert = document.createElement('div');
+            customAlert.style.cssText = `
+                position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+                background: white; padding: 20px; border: 1px solid #ccc; border-radius: 8px;
+                box-shadow: 0 4px 8px rgba(0,0,0,0.2); z-index: 1000;
+                text-align: center;
+            `;
+            customAlert.innerHTML = `
+                <p>${message}</p>
+                <button>OK</button>
+            `;
+            document.body.appendChild(customAlert);
+
+            customAlert.querySelector('button').onclick = () => {
+                customAlert.remove();
+                if (onOk) {
+                    onOk();
+                }
+            };
+        }
+
+        /**
+         * Mermaidコードをレンダリングし、プレビューエリアに表示する関数
+         */
+        function renderMermaid() {
+            const code = inputElement.value.trim(); 
+            if (!code) {
+                outputElement.innerHTML = '<p style="color: #7f8c8d;">Mermaidコードを入力してください。</p>'; // 空の場合のメッセージ
+                return;
+            }
+
+            loadingMessage.style.display = 'block'; 
+            outputElement.innerHTML = ''; // 既存のSVG要素を完全にクリア
+
+            try {
+                // Mermaidを最新のコンフィグで初期化します。
+                window.mermaid.initialize(window.currentMermaidConfig); 
+                
+                // レンダリングごとにユニークなIDを生成して渡す
+                const renderId = 'mermaid-render-' + Date.now(); 
+                
+                // mermaid.renderはコールバックを使用 (v9.1.4)
+                window.mermaid.render(renderId, code, (svgCode) => {
+                    outputElement.innerHTML = svgCode; 
+                    loadingMessage.style.display = 'none'; 
+                });
+
+            } catch (error) {
+                outputElement.innerHTML = `<pre style="color:red;">エラー: ${error.message}</pre>`;
+                console.error('Mermaid render error:', error);
+                loadingMessage.style.display = 'none'; 
+            }
+        }
+        
+        /**
+         * Mermaid図をPDFとしてダウンロードする関数
+         */
+        async function downloadPdf() {
+            const code = inputElement.value.trim(); 
+            if (!code) {
+                showCustomAlert("Mermaidコードを入力してください。", null);
+                return;
+            }
+
+            loadingMessage.style.display = 'block'; 
+
+            try {
+                // PDF生成時も最新のテーマ設定を使用するために、ここで初期化します
+                window.currentMermaidConfig.theme = document.getElementById('theme-select').value; 
+                window.mermaid.initialize(window.currentMermaidConfig); 
+
+                // レンダリングごとにユニークなIDを生成して渡す
+                const renderId = 'mermaid-pdf-render-' + Date.now();
+                
+                // MermaidのレンダリングをPromiseでラップしてawait可能にする
+                const svg = await new Promise((resolve, reject) => {
+                    window.mermaid.render(renderId, code, (svgCode) => {
+                        resolve(svgCode);
+                    });
+                });
+
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+
+                const img = new Image();
+                img.crossOrigin = 'anonymous'; 
+                img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg))); 
+
+                await new Promise((resolve, reject) => {
+                    img.onload = () => {
+                        const svgElement = document.createElement('div');
+                        svgElement.innerHTML = svg;
+                        const actualSvg = svgElement.querySelector('svg');
+
+                        if (!actualSvg) {
+                            reject(new Error('SVG要素が見つかりませんでした。'));
+                            return;
+                        }
+
+                        const svgWidth = actualSvg.viewBox.baseVal.width || actualSvg.width.baseVal.value;
+                        const svgHeight = actualSvg.viewBox.baseVal.height || actualSvg.height.baseVal.value;
+
+                        canvas.width = svgWidth;
+                        canvas.height = svgHeight;
+                        ctx.drawImage(img, 0, 0, svgWidth, svgHeight); 
+                        resolve();
+                    };
+                    img.onerror = (e) => {
+                        console.error("Image loading error:", e);
+                        reject(new Error("SVG画像の読み込みに失敗しました。詳細: " + (e.message || "不明なエラー")));
+                    };
+                });
+
+                const pdf = new window.jspdf.jsPDF({
+                    orientation: canvas.width > canvas.height ? 'l' : 'p', 
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+
+                const ratio = Math.min(pdfWidth / canvas.width, pdfHeight / canvas.height);
+                const imgWidth = canvas.width * ratio;
+                const imgHeight = canvas.height * ratio;
+
+                const xOffset = (pdfWidth - imgWidth) / 2;
+                const yOffset = (pdfHeight - imgHeight) / 2;
+
+                pdf.addImage(canvas.toDataURL('image/png'), 'PNG', xOffset, yOffset, imgWidth, imgHeight);
+
+                pdf.save('mermaid_diagram.pdf');
+
+            } catch (error) {
+                showCustomAlert(`PDF生成中にエラーが発生しました: ${error.message}`, null);
+                console.error('PDF generation error:', error);
+            } finally {
+                loadingMessage.style.display = 'none'; 
+            }
+        }
+
+        window.onload = () => {
+            loadStateFromSessionStorage(); // ページロード時にセッションストレージから状態を読み込む
+
+            // イベントリスナーの設定
+            inputElement.addEventListener('input', () => {
+                saveStateToSessionStorage();
+                clearTimeout(renderTimer); 
+                renderTimer = setTimeout(renderMermaid, 500); // Mermaidコード入力はリアルタイムプレビュー
+            });
+
+            themeSelect.addEventListener('change', () => {
+                saveStateToSessionStorage();
+                // テーマ変更時はセッションストレージに保存後、ページをリロードして反映させる
+                location.reload(); 
+            });
+
+            nodeSpacingSlider.addEventListener('input', () => {
+                saveStateToSessionStorage();
+                nodeSpacingValue.innerText = nodeSpacingSlider.value;
+                // 間隔変更はリアルタイムでプレビューを更新する
+                window.currentMermaidConfig.flowchart.nodeSpacing = parseInt(nodeSpacingSlider.value);
+                window.currentMermaidConfig.class.nodeSpacing = parseInt(nodeSpacingSlider.value);
+                window.mermaid.initialize(window.currentMermaidConfig); // グローバル設定を更新
+                clearTimeout(renderTimer);
+                renderTimer = setTimeout(renderMermaid, 200); // スライダー操作は少し遅延させてレンダリング
+            });
+
+            rankSpacingSlider.addEventListener('input', () => {
+                saveStateToSessionStorage();
+                rankSpacingValue.innerText = rankSpacingSlider.value;
+                // 間隔変更はリアルタイムでプレビューを更新する
+                window.currentMermaidConfig.flowchart.rankSpacing = parseInt(rankSpacingSlider.value);
+                window.currentMermaidConfig.class.rankSpacing = parseInt(rankSpacingSlider.value);
+                window.mermaid.initialize(window.currentMermaidConfig); // グローバル設定を更新
+                clearTimeout(renderTimer);
+                renderTimer = setTimeout(renderMermaid, 200); // スライダー操作は少し遅延させてレンダリング
+            });
+            
+            renderMermaid(); // 初期ロード時にMermaid図をレンダリングする
+        };
+    </script>
+</body>
+</html>
