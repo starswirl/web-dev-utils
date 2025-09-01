@@ -5,24 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mermaid図 PDF化ツール</title>
     <style>
+        * {
+            box-sizing: border-box;
+        }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             margin: 0;
             padding: 20px;
             background-color: #f4f7f9;
             color: #333;
-            min-height: 100vh; /* ここを追加: 最小の高さをビューポートの高さに設定 */
-            display: flex; /* flexboxを使ってコンテンツを中央に配置しやすくする */
-            flex-direction: column; /* 垂直方向に要素を並べる */
+            min-height: 100vh;
+            display: flex; 
+            flex-direction: column; 
         }
         .container {
+            width: 100%;
             max-width: 1200px;
             margin: auto;
             background: #fff;
             padding: 20px;
             border-radius: 8px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            flex-grow: 1; /* コンテナが利用可能なスペースを埋めるようにする */
+            flex-grow: 1; 
             display: flex;
             flex-direction: column;
         }
@@ -55,7 +59,7 @@
             border-radius: 4px;
             background-color: #f9f9f9;
             resize: vertical;
-            margin-bottom: 20px; /* テキストエリアの下に余白を追加 */
+            margin-bottom: 20px; 
         }
         #mermaid-output {
             background: #fff;
@@ -69,7 +73,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-grow: 1; /* プレビューエリアが利用可能なスペースを埋めるようにする */
+            flex-grow: 1; 
         }
         #mermaid-output svg {
             max-width: 100%;
@@ -255,7 +259,7 @@ classDiagram
             nodeSpacingValue.innerText = nodeSpacingSlider.value;
             rankSpacingValue.innerText = rankSpacingSlider.value;
 
-            // Mermaid設定オブジェクトを更新
+            
             window.currentMermaidConfig.theme = themeSelect.value;
             window.currentMermaidConfig.flowchart.nodeSpacing = parseInt(nodeSpacingSlider.value);
             window.currentMermaidConfig.class.nodeSpacing = parseInt(nodeSpacingSlider.value);
@@ -453,3 +457,5 @@ classDiagram
     </script>
 </body>
 </html>
+
+
